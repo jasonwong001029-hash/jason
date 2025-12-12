@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>素材中转站</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- 云端同步（Supabase）需要联网加载此脚本；若你不启用云同步，不影响本地使用 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #f4f5fb;
+      --card: #ffffff;
+      --ink: #111827;
+      --muted: #6b7280;
+      --brand: #4f46e5;
+      --brand-soft: #eef2ff;
+      --border: #e5e7eb;
+      --danger: #ef4444;
+      --ok: #10b981;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, "Noto Sans SC", sans-serif;
+      background: radial-gradient(circle at top, #eef2ff 0, #f9fafb 45%, #f4f5fb 100%);
+      color: var(--ink);
+    }
+
+    .app {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 16px 32px;
+    }
+
+    header { margin-bottom: 16px; }
+
+    header h1 {
+      font-size: 1.5rem;
+      margin: 0;
+      display: inline-block;
+      background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 45%, #06b6d4 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* 云同步条 */
+    .cloud {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .cloud-bar {
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(255, 255, 255, 0.75);
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.06);
+      padding: 10px 12px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .cloud-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-size: 0.78rem;
+      border-radius: 999px;
+      padding: 4px 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(255,255,255,0.55);
+      color: rgba(17, 24, 39, 0.85);
+      user-select: none;
+    }
+
+    .pill.ok { border-color: rgba(16,185,129,0.35); color: rgba(6,95,70,0.95); background: rgba(16,185,129,0.08); }
+    .pill.bad { border-color: rgba(239,68,68,0.35); color: rgba(127,29,29,0.95); background: rgba(239,68,68,0.08); }
+
+    .cloud-grid {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .cloud-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .cloud-grid .field { min-width: 0; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.07);
+      padding: 16px 18px 14px;
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      display: inline-block;
+      background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 45%, #06b6d4 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .field {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.98rem;
+      font-weight: 400;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      outline: none;
+      background: #f9fafb;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    input[type="text"], input[type="password"], select { height: 38px; }
+
+    textarea {
+      min-height: 140px;
+      resize: vertical;
+    }
+
+    input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus {
+      border-color: var(--brand);
+      background: #ffffff;
+      box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.16);
+    }
+
+    .button-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: radial-gradient(circle at top, #6366f1 0, #4f46e5 35%, #4338ca 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35);
+      justify-content: center;
+      text-align: center;
+    }
+
+    .btn-ghost { background: transparent; color: var(--muted); }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.06);
+      color: var(--danger);
+    }
+
+    .btn-ok {
+      background: rgba(16, 185, 129, 0.10);
+      color: rgba(6, 95, 70, 0.95);
+    }
+
+    /* 二次确认删除：按钮本体提示 */
+    .btn-danger.is-confirm {
+      background: rgba(239, 68, 68, 0.18);
+      color: rgba(127, 29, 29, 0.95);
+    }
+
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: translateY(1px); }
+
+    #imageInput { display: none; }
+
+    .image-picker {
+      width: 96px;
+      height: 96px;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: #f9fafb;
+      display: inline-flex;
+      position: relative;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s, box-shadow 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .image-picker::before,
+    .image-picker::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: currentColor;
+      border-radius: 999px;
+    }
+
+    .image-picker::before { width: 36px; height: 5px; }
+    .image-picker::after  { width: 5px;  height: 36px; }
+
+    .image-picker:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+      background: #ffffff;
+      box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.12);
+    }
+
+    .image-picker:active { transform: translateY(1px); }
+
+    .preview-images {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .preview-item {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .preview-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: block;
+      transition: filter 0.12s ease, opacity 0.12s ease;
+    }
+
+    .preview-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      background: rgba(255, 255, 255, 0.9);
+      color: rgba(15, 23, 42, 0.75);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      padding: 0;
+    }
+
+    .preview-item:hover .preview-remove,
+    .preview-item:focus-within .preview-remove {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .preview-item:hover .preview-thumb,
+    .preview-item:focus-within .preview-thumb {
+      filter: blur(1.3px) brightness(0.92);
+    }
+
+    .preview-item.removing .preview-thumb {
+      filter: blur(4px) brightness(0.85);
+      opacity: 0.35;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: flex-start;
+    }
+
+    .count-wrap {
+      margin-left: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .count-spacer {
+      font-size: 0.98rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      visibility: hidden;
+      user-select: none;
+    }
+
+    .filters .field { max-width: 210px; }
+
+    .count {
+      font-size: 1rem;
+      color: var(--muted);
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin: 0;
+    }
+
+    .note-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: calc(100vh - 240px);
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .note-card {
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      padding: 10px 10px 8px;
+      background: linear-gradient(135deg, #ffffff 0, #f9fafb 55%, #eef2ff 100%);
+    }
+
+    .note-header {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .note-category {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(79, 70, 229, 0.07);
+      color: #4338ca;
+    }
+
+    .note-title { font-size: 0.9rem; font-weight: 600; }
+
+    .note-meta {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .note-body {
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-top: 4px;
+      margin-bottom: 6px;
+    }
+
+    .note-images {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .note-images img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      display: block;
+      cursor: zoom-in;
+      background: transparent;
+    }
+
+    .note-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .small { font-size: 1rem; color: var(--muted); }
+
+    /* 预览弹窗 */
+    .img-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 9999;
+    }
+
+    .img-modal.open { display: flex; }
+
+    .img-modal-card {
+      position: relative;
+      background: rgba(255, 255, 255, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.62);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+      padding: 10px;
+      max-width: 560px;
+      width: min(560px, 92vw);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .img-modal-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 72vh;
+      object-fit: contain;
+      border-radius: 12px;
+      background: transparent;
+    }
+
+    .img-modal-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      background: rgba(255, 255, 255, 0.55);
+      color: rgba(17, 24, 39, 0.85);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      padding: 0;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .img-modal-close:hover { opacity: 0.9; }
+
+    .img-modal-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      background: rgba(255, 255, 255, 0.55);
+      color: rgba(17, 24, 39, 0.85);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      padding: 0;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      user-select: none;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .img-modal-card:hover .img-modal-nav { opacity: 1; }
+    .img-modal-nav.left { left: 10px; }
+    .img-modal-nav.right { right: 10px; }
+    .img-modal-nav.hidden { display: none; }
+    .img-modal-nav:hover { opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>素材中转站</h1>
+
+      <!-- 云端同步：可选；不填也能纯本地使用 -->
+      <div class="cloud">
+        <div class="cloud-bar" id="cloudBar">
+          <div class="cloud-top">
+            <span class="pill" id="cloudMode">本地</span>
+            <span class="pill" id="cloudStatus">未连接云端</span>
+            <button id="cloudSyncNow" class="btn btn-ok" type="button" style="margin-left:auto;">立即同步</button>
+            <button id="cloudSignOut" class="btn btn-ghost" type="button">退出</button>
+          </div>
+
+          <div class="cloud-grid">
+            <div class="field" style="grid-column: span 2;">
+              <label for="sbUrl">Supabase URL</label>
+              <input id="sbUrl" type="text" placeholder="https://xxxx.supabase.co" />
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label for="sbAnon">Anon Key</label>
+              <input id="sbAnon" type="password" placeholder="粘贴 anon public key" />
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label for="cloudEmail">邮箱</label>
+              <input id="cloudEmail" type="text" placeholder="你常用的邮箱" />
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label for="cloudPass">密码</label>
+              <input id="cloudPass" type="password" placeholder="用于登录云端（手机/电脑同一套）" />
+            </div>
+          </div>
+
+          <div class="button-row" style="margin-top: 8px;">
+            <button id="cloudSignUp" class="btn btn-ghost" type="button">注册</button>
+            <button id="cloudSignIn" class="btn btn-primary" type="button">登录并开启云同步</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- 左侧：新建素材 -->
+      <section class="card">
+        <div class="card-title">新建素材</div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="categoryInput">分类（必填）</label>
+            <input id="categoryInput" list="categoryList" type="text" placeholder="例如：情绪、热点、职场、婚姻…" />
+            <datalist id="categoryList"></datalist>
+          </div>
+          <div class="field">
+            <label for="titleInput">标题（可选）</label>
+            <input id="titleInput" type="text" placeholder="给自己看的小标题，方便回忆" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="contentInput">原文 / 灵感笔记</label>
+          <textarea id="contentInput" placeholder="可以直接从微博/评论区粘贴过来，也可以写自己的想法。"></textarea>
+        </div>
+
+        <div class="form-row" style="margin-top:8px; align-items:flex-start;">
+          <div class="field">
+            <label>图片（可选）</label>
+            <input id="imageInput" type="file" accept="image/*" multiple />
+            <label for="imageInput" class="image-picker" title="添加图片"></label>
+            <div id="imagePreview" class="preview-images"></div>
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button id="clearFormBtn" class="btn btn-ghost" type="button">清空表单</button>
+          <button id="saveBtn" class="btn btn-primary" type="button">保存到中转站</button>
+        </div>
+      </section>
+
+      <!-- 右侧：列表 & 筛选 -->
+      <section class="card">
+        <div class="card-title">素材库</div>
+
+        <div class="filters">
+          <div class="field">
+            <label for="filterCategory">按分类筛选</label>
+            <select id="filterCategory">
+              <option value="all">全部分类</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="searchInput">搜索关键词</label>
+            <input id="searchInput" type="text" placeholder="在标题 / 内容里搜索…" />
+          </div>
+          <div class="count-wrap">
+            <div class="count-spacer">占位</div>
+            <div class="count"><span id="noteCount">0</span> 条素材</div>
+          </div>
+        </div>
+
+        <div class="note-list" id="noteList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 图片放大预览 -->
+  <div id="imgModal" class="img-modal" aria-hidden="true">
+    <div class="img-modal-card" role="dialog" aria-modal="true" aria-label="图片预览">
+      <button id="imgModalClose" class="img-modal-close" type="button" aria-label="关闭预览">×</button>
+      <button id="imgModalPrev" class="img-modal-nav left" type="button" aria-label="上一张">‹</button>
+      <button id="imgModalNext" class="img-modal-nav right" type="button" aria-label="下一张">›</button>
+      <img id="imgModalImg" class="img-modal-img" alt="预览" />
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 本地存储
+      const STORAGE_KEY = "snippetHub_notes_v1";
+      const SB_URL_KEY = "snippetHub_sb_url";
+      const SB_ANON_KEY = "snippetHub_sb_anon";
+
+      // 云端（Supabase）
+      const TABLE_NAME = "snippet_notes"; // 你需要在 Supabase 建这张表
+
+      /** @type {Array<{id:string,category:string,title:string,content:string,images:string[],createdAt:number}>} */
+      let notes = [];
+
+      // ---- UI refs ----
+      const categoryInput = document.getElementById("categoryInput");
+      const titleInput = document.getElementById("titleInput");
+      const contentInput = document.getElementById("contentInput");
+      const imageInput = document.getElementById("imageInput");
+      const imagePreview = document.getElementById("imagePreview");
+      const saveBtn = document.getElementById("saveBtn");
+      const clearFormBtn = document.getElementById("clearFormBtn");
+
+      const noteList = document.getElementById("noteList");
+      const filterCategory = document.getElementById("filterCategory");
+      const searchInput = document.getElementById("searchInput");
+      const noteCount = document.getElementById("noteCount");
+      const categoryList = document.getElementById("categoryList");
+
+      // 云同步 UI
+      const sbUrlInput = document.getElementById("sbUrl");
+      const sbAnonInput = document.getElementById("sbAnon");
+      const cloudEmail = document.getElementById("cloudEmail");
+      const cloudPass = document.getElementById("cloudPass");
+      const cloudSignUp = document.getElementById("cloudSignUp");
+      const cloudSignIn = document.getElementById("cloudSignIn");
+      const cloudSignOut = document.getElementById("cloudSignOut");
+      const cloudSyncNow = document.getElementById("cloudSyncNow");
+      const cloudMode = document.getElementById("cloudMode");
+      const cloudStatus = document.getElementById("cloudStatus");
+
+      // 二次确认删除（不弹窗）：第一次点“删除”变“确认删除”，第二次点才删
+      let pendingDeleteId = null;
+      let pendingDeleteBtn = null;
+      let pendingDeleteTimer = null;
+
+      function clearPendingDelete() {
+        if (pendingDeleteTimer) {
+          clearTimeout(pendingDeleteTimer);
+          pendingDeleteTimer = null;
+        }
+        if (pendingDeleteBtn) {
+          pendingDeleteBtn.classList.remove("is-confirm");
+          pendingDeleteBtn.textContent = "删除";
+        }
+        pendingDeleteBtn = null;
+        pendingDeleteId = null;
+      }
+
+      document.addEventListener(
+        "click",
+        (ev) => {
+          if (!pendingDeleteBtn) return;
+          if (ev.target === pendingDeleteBtn) return;
+          clearPendingDelete();
+        },
+        true
+      );
+
+      // 预览弹窗
+      const imgModal = document.getElementById("imgModal");
+      const imgModalImg = document.getElementById("imgModalImg");
+      const imgModalClose = document.getElementById("imgModalClose");
+      const imgModalPrev = document.getElementById("imgModalPrev");
+      const imgModalNext = document.getElementById("imgModalNext");
+
+      let modalImages = [];
+      let modalIndex = 0;
+
+      function updateModal() {
+        if (!modalImages.length) return;
+        if (modalIndex < 0) modalIndex = 0;
+        if (modalIndex >= modalImages.length) modalIndex = modalImages.length - 1;
+        imgModalImg.src = modalImages[modalIndex];
+
+        const hideNav = modalImages.length <= 1;
+        imgModalPrev.classList.toggle("hidden", hideNav);
+        imgModalNext.classList.toggle("hidden", hideNav);
+      }
+
+      function openImgModalAt(images, index) {
+        modalImages = Array.isArray(images) ? images : [];
+        modalIndex = typeof index === "number" ? index : 0;
+        updateModal();
+        imgModal.classList.add("open");
+        imgModal.setAttribute("aria-hidden", "false");
+      }
+
+      function closeImgModal() {
+        imgModal.classList.remove("open");
+        imgModal.setAttribute("aria-hidden", "true");
+        imgModalImg.src = "";
+        modalImages = [];
+        modalIndex = 0;
+      }
+
+      imgModalClose.addEventListener("click", closeImgModal);
+      imgModalPrev.addEventListener("click", () => {
+        if (!modalImages.length) return;
+        modalIndex = (modalIndex - 1 + modalImages.length) % modalImages.length;
+        updateModal();
+      });
+      imgModalNext.addEventListener("click", () => {
+        if (!modalImages.length) return;
+        modalIndex = (modalIndex + 1) % modalImages.length;
+        updateModal();
+      });
+      imgModal.addEventListener("click", (e) => {
+        if (e.target === imgModal) closeImgModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (!imgModal.classList.contains("open")) return;
+        if (e.key === "Escape") return closeImgModal();
+        if (e.key === "ArrowLeft") {
+          if (!modalImages.length) return;
+          modalIndex = (modalIndex - 1 + modalImages.length) % modalImages.length;
+          updateModal();
+        }
+        if (e.key === "ArrowRight") {
+          if (!modalImages.length) return;
+          modalIndex = (modalIndex + 1) % modalImages.length;
+          updateModal();
+        }
+      });
+
+      // 新建素材：临时图片
+      let tempImages = [];
+
+      function renderTempImages() {
+        imagePreview.innerHTML = "";
+        tempImages.forEach((src, idx) => {
+          const wrap = document.createElement("div");
+          wrap.className = "preview-item";
+
+          const img = document.createElement("img");
+          img.className = "preview-thumb";
+          img.src = src;
+          img.alt = `预览图片 ${idx + 1}`;
+          img.style.cursor = "zoom-in";
+          img.addEventListener("click", () => openImgModalAt(tempImages, idx));
+
+          const btn = document.createElement("button");
+          btn.className = "preview-remove";
+          btn.type = "button";
+          btn.setAttribute("aria-label", "删除这张图片");
+          btn.textContent = "×";
+
+          btn.addEventListener("click", () => {
+            wrap.classList.add("removing");
+            setTimeout(() => {
+              tempImages.splice(idx, 1);
+              renderTempImages();
+            }, 120);
+          });
+
+          wrap.appendChild(img);
+          wrap.appendChild(btn);
+          imagePreview.appendChild(wrap);
+        });
+      }
+
+      // -------- 本地读写 --------
+      function loadNotesLocal() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          notes = raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          console.error("无法读取本地数据：", e);
+          notes = [];
+        }
+      }
+
+      function saveNotesLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        } catch (e) {
+          alert("保存失败：localStorage 可能已满或被禁用。");
+          console.error(e);
+        }
+      }
+
+      // -------- 云端同步（Supabase） --------
+      /** @type {import('@supabase/supabase-js').SupabaseClient | null} */
+      let sb = null;
+      let sbUserId = null;
+      let sbChannel = null;
+      let isCloudEnabled = false;
+      let lastRemoteUpdatedAt = 0;
+      let isSyncing = false;
+
+      function setStatus(modeText, statusText, statusType) {
+        cloudMode.textContent = modeText;
+        cloudStatus.textContent = statusText;
+        cloudStatus.className = "pill";
+        if (statusType === "ok") cloudStatus.classList.add("ok");
+        if (statusType === "bad") cloudStatus.classList.add("bad");
+      }
+
+      function getSavedSupabaseConfig() {
+        const url = localStorage.getItem(SB_URL_KEY) || "";
+        const anon = localStorage.getItem(SB_ANON_KEY) || "";
+        return { url, anon };
+      }
+
+      function persistSupabaseConfig(url, anon) {
+        localStorage.setItem(SB_URL_KEY, url || "");
+        localStorage.setItem(SB_ANON_KEY, anon || "");
+      }
+
+      function ensureSupabaseClient() {
+        const url = sbUrlInput.value.trim();
+        const anon = sbAnonInput.value.trim();
+        if (!url || !anon) {
+          setStatus("本地", "请先填 Supabase URL 和 Anon Key", "bad");
+          return null;
+        }
+        if (!window.supabase || !window.supabase.createClient) {
+          setStatus("本地", "云同步脚本未加载（可能被拦截）", "bad");
+          return null;
+        }
+        persistSupabaseConfig(url, anon);
+        sb = window.supabase.createClient(url, anon);
+        return sb;
+      }
+
+      async function getSessionUser() {
+        if (!sb) return null;
+        const { data, error } = await sb.auth.getSession();
+        if (error) return null;
+        return data.session?.user || null;
+      }
+
+      async function signUp() {
+        const client = ensureSupabaseClient();
+        if (!client) return;
+
+        const email = cloudEmail.value.trim();
+        const password = cloudPass.value.trim();
+        if (!email || !password) {
+          setStatus("本地", "请填写邮箱和密码", "bad");
+          return;
+        }
+
+        setStatus("云端", "注册中…", "");
+        const { error } = await client.auth.signUp({ email, password });
+        if (error) {
+          setStatus("本地", "注册失败：" + error.message, "bad");
+          return;
+        }
+        setStatus("云端", "注册成功（如需邮箱验证请去邮箱点一下）", "ok");
+      }
+
+      async function signIn() {
+        const client = ensureSupabaseClient();
+        if (!client) return;
+
+        const email = cloudEmail.value.trim();
+        const password = cloudPass.value.trim();
+        if (!email || !password) {
+          setStatus("本地", "请填写邮箱和密码", "bad");
+          return;
+        }
+
+        setStatus("云端", "登录中…", "");
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) {
+          setStatus("本地", "登录失败：" + error.message, "bad");
+          return;
+        }
+
+        sbUserId = data.user?.id || null;
+        isCloudEnabled = !!sbUserId;
+        setStatus("云端", "已登录，云同步已开启", "ok");
+
+        await initialCloudMerge();
+        await startRealtime();
+      }
+
+      async function signOut() {
+        if (!sb) {
+          isCloudEnabled = false;
+          sbUserId = null;
+          setStatus("本地", "已退出（本地模式）", "");
+          return;
+        }
+        try {
+          await sb.auth.signOut();
+        } catch (_) {}
+        isCloudEnabled = false;
+        sbUserId = null;
+        stopRealtime();
+        setStatus("本地", "已退出（本地模式）", "");
+      }
+
+      function stopRealtime() {
+        if (sbChannel && sb) {
+          try { sb.removeChannel(sbChannel); } catch (_) {}
+        }
+        sbChannel = null;
+      }
+
+      async function startRealtime() {
+        if (!sb || !sbUserId) return;
+        stopRealtime();
+
+        // 监听“我自己的那一行”变化
+        sbChannel = sb
+          .channel("snippet_notes_changes")
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: TABLE_NAME,
+              filter: `user_id=eq.${sbUserId}`,
+            },
+            (payload) => {
+              try {
+                const row = payload.new || payload.old;
+                if (!row) return;
+                const updatedAt = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+                if (updatedAt && updatedAt <= lastRemoteUpdatedAt) return;
+                lastRemoteUpdatedAt = updatedAt;
+
+                if (row.payload && row.payload.notes) {
+                  notes = row.payload.notes;
+                  saveNotesLocal();
+                  updateCategoryOptions();
+                  renderNotes();
+                  setStatus("云端", "已从云端同步更新", "ok");
+                }
+              } catch (e) {
+                console.error(e);
+              }
+            }
+          )
+          .subscribe();
+      }
+
+      async function fetchRemoteRow() {
+        if (!sb || !sbUserId) return null;
+        const { data, error } = await sb
+          .from(TABLE_NAME)
+          .select("payload, updated_at")
+          .eq("user_id", sbUserId)
+          .maybeSingle();
+        if (error) {
+          console.error(error);
+          return null;
+        }
+        return data || null;
+      }
+
+      async function upsertRemoteRow() {
+        if (!sb || !sbUserId) return;
+        const payload = { notes };
+        const { error } = await sb
+          .from(TABLE_NAME)
+          .upsert(
+            { user_id: sbUserId, payload },
+            { onConflict: "user_id" }
+          );
+        if (error) {
+          console.error(error);
+          setStatus("云端", "云端写入失败：" + error.message, "bad");
+          return;
+        }
+        setStatus("云端", "已同步到云端", "ok");
+      }
+
+      // 首次登录：做一个简单合并策略
+      // - 若云端比本地“更新”，用云端覆盖本地
+      // - 否则把本地推到云端
+      async function initialCloudMerge() {
+        if (!sb || !sbUserId) return;
+        setStatus("云端", "对齐数据中…", "");
+
+        const remote = await fetchRemoteRow();
+        const localRaw = localStorage.getItem(STORAGE_KEY);
+
+        const localNotes = (() => {
+          try { return localRaw ? JSON.parse(localRaw) : []; } catch (_) { return []; }
+        })();
+
+        const remoteNotes = remote?.payload?.notes || [];
+        const remoteUpdatedAt = remote?.updated_at ? new Date(remote.updated_at).getTime() : 0;
+        lastRemoteUpdatedAt = remoteUpdatedAt || 0;
+
+        // 如果云端有内容且更新时间更“新”，用云端覆盖
+        // 这里用简单规则：云端非空且 (本地空 或 云端时间>=本地最后编辑时间)
+        const localLast = getLocalLastEditTs(localNotes);
+        const remoteLast = getLocalLastEditTs(remoteNotes);
+
+        const preferRemote = remoteNotes.length && (localNotes.length === 0 || remoteLast >= localLast);
+
+        if (preferRemote) {
+          notes = remoteNotes;
+          saveNotesLocal();
+          updateCategoryOptions();
+          renderNotes();
+          setStatus("云端", "已用云端数据初始化", "ok");
+        } else {
+          notes = localNotes;
+          saveNotesLocal();
+          updateCategoryOptions();
+          renderNotes();
+          await upsertRemoteRow();
+        }
+      }
+
+      function getLocalLastEditTs(list) {
+        let t = 0;
+        (list || []).forEach((n) => {
+          if (!n) return;
+          const v = Math.max(n.createdAt || 0, n.updatedAt || 0);
+          if (v > t) t = v;
+        });
+        return t;
+      }
+
+      let syncTimer = null;
+      function scheduleCloudSync() {
+        if (!isCloudEnabled || !sb || !sbUserId) return;
+        if (syncTimer) clearTimeout(syncTimer);
+        // 轻微防抖：连续操作只同步一次
+        syncTimer = setTimeout(async () => {
+          await syncNow("自动同步");
+        }, 500);
+      }
+
+      async function syncNow(reason) {
+        if (!isCloudEnabled || !sb || !sbUserId) {
+          setStatus("本地", "未开启云同步（本地模式）", "");
+          return;
+        }
+        if (isSyncing) return;
+        isSyncing = true;
+        setStatus("云端", (reason || "同步") + "中…", "");
+        try {
+          await upsertRemoteRow();
+        } finally {
+          isSyncing = false;
+        }
+      }
+
+      // -------- 渲染与业务 --------
+      function formatDate(ts) {
+        const d = new Date(ts);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        const h = d.getHours().toString().padStart(2, "0");
+        const min = d.getMinutes().toString().padStart(2, "0");
+        return `${y}-${m.toString().padStart(2, "0")}-${day
+          .toString()
+          .padStart(2, "0")} ${h}:${min}`;
+      }
+
+      function updateCategoryOptions() {
+        const set = new Set();
+        notes.forEach((n) => n.category && set.add(n.category));
+
+        const current = filterCategory.value || "all";
+        filterCategory.innerHTML = '<option value="all">全部分类</option>';
+        set.forEach((cat) => {
+          const opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          filterCategory.appendChild(opt);
+        });
+        if ([...set].includes(current)) filterCategory.value = current;
+
+        categoryList.innerHTML = "";
+        set.forEach((cat) => {
+          const opt = document.createElement("option");
+          opt.value = cat;
+          categoryList.appendChild(opt);
+        });
+      }
+
+      function renderNotes() {
+        clearPendingDelete();
+
+        const cat = filterCategory.value;
+        const q = (searchInput.value || "").trim().toLowerCase();
+
+        let filtered = notes.slice().sort((a, b) => b.createdAt - a.createdAt);
+        if (cat && cat !== "all") filtered = filtered.filter((n) => n.category === cat);
+        if (q) {
+          filtered = filtered.filter(
+            (n) =>
+              (n.title && n.title.toLowerCase().includes(q)) ||
+              (n.content && n.content.toLowerCase().includes(q))
+          );
+        }
+
+        noteCount.textContent = filtered.length.toString();
+        noteList.innerHTML = "";
+
+        if (!filtered.length) {
+          const div = document.createElement("div");
+          div.className = "small";
+          div.textContent = "暂无素材";
+          noteList.appendChild(div);
+          return;
+        }
+
+        filtered.forEach((n) => {
+          const card = document.createElement("article");
+          card.className = "note-card";
+
+          const header = document.createElement("div");
+          header.className = "note-header";
+
+          const catSpan = document.createElement("span");
+          catSpan.className = "note-category";
+          catSpan.textContent = n.category || "未分类";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "note-title";
+          titleSpan.textContent = n.title || "(无标题)";
+
+          const meta = document.createElement("span");
+          meta.className = "note-meta";
+          meta.textContent = formatDate(n.createdAt);
+
+          header.appendChild(catSpan);
+          header.appendChild(titleSpan);
+          header.appendChild(meta);
+
+          const body = document.createElement("div");
+          body.className = "note-body";
+          body.textContent = n.content || "";
+
+          card.appendChild(header);
+          card.appendChild(body);
+
+          if (n.images && n.images.length) {
+            const imgWrap = document.createElement("div");
+            imgWrap.className = "note-images";
+
+            n.images.forEach((src, idx) => {
+              const img = document.createElement("img");
+              img.src = src;
+              img.alt = `素材图片 ${idx + 1}`;
+              img.addEventListener("click", () => openImgModalAt(n.images, idx));
+              imgWrap.appendChild(img);
+            });
+
+            card.appendChild(imgWrap);
+          }
+
+          const footer = document.createElement("div");
+          footer.className = "note-footer";
+
+          const copyBtn = document.createElement("button");
+          copyBtn.className = "btn btn-ghost";
+          copyBtn.type = "button";
+          copyBtn.textContent = "复制文本";
+          copyBtn.addEventListener("click", () => {
+            navigator.clipboard
+              .writeText(n.content || "")
+              .then(() => {
+                copyBtn.textContent = "已复制 ✓";
+                setTimeout(() => (copyBtn.textContent = "复制文本"), 1000);
+              })
+              .catch(() => alert("复制失败，可以手动选择内容复制。"));
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn btn-danger";
+          delBtn.type = "button";
+          delBtn.textContent = "删除";
+          delBtn.addEventListener("click", () => {
+            if (pendingDeleteId === n.id) {
+              clearPendingDelete();
+              notes = notes.filter((x) => x.id !== n.id);
+              saveNotesLocal();
+              updateCategoryOptions();
+              renderNotes();
+              scheduleCloudSync();
+              return;
+            }
+
+            clearPendingDelete();
+            pendingDeleteId = n.id;
+            pendingDeleteBtn = delBtn;
+            delBtn.classList.add("is-confirm");
+            delBtn.textContent = "确认删除";
+
+            pendingDeleteTimer = setTimeout(() => {
+              clearPendingDelete();
+            }, 2500);
+          });
+
+          footer.appendChild(copyBtn);
+          footer.appendChild(delBtn);
+          card.appendChild(footer);
+
+          noteList.appendChild(card);
+        });
+      }
+
+      function clearForm() {
+        categoryInput.value = "";
+        titleInput.value = "";
+        contentInput.value = "";
+        imageInput.value = "";
+        tempImages = [];
+        renderTempImages();
+      }
+
+      function handleImageFiles(files) {
+        if (!files || !files.length) return;
+        Array.from(files).forEach((file) => {
+          if (!file.type.startsWith("image/")) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const dataUrl = e.target.result;
+            tempImages.push(dataUrl);
+            renderTempImages();
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function handlePaste(e) {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items || !items.length) return;
+
+        let hasImage = false;
+        for (const item of items) {
+          if (item.kind === "file" && item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) {
+              hasImage = true;
+              handleImageFiles([file]);
+            }
+          }
+        }
+
+        if (!hasImage) {
+          const active = document.activeElement;
+          const isTypingField =
+            active &&
+            (active.tagName === "INPUT" ||
+              active.tagName === "TEXTAREA" ||
+              active.isContentEditable);
+
+          if (!isTypingField) {
+            const text = e.clipboardData.getData("text");
+            if (text) {
+              e.preventDefault();
+              const current = contentInput.value || "";
+              contentInput.value = current ? current + "\n" + text : text;
+              contentInput.focus();
+            }
+          }
+        }
+      }
+
+      function saveCurrentNote() {
+        const category = categoryInput.value.trim();
+        const title = titleInput.value.trim();
+        const content = contentInput.value.trim();
+
+        if (!category) {
+          alert("请至少填写一个“分类”，方便以后筛选。");
+          categoryInput.focus();
+          return;
+        }
+
+        if (!content && !tempImages.length) {
+          alert("内容和图片至少填一个，不然就真的什么都没保存哦～");
+          contentInput.focus();
+          return;
+        }
+
+        const now = Date.now();
+        const note = {
+          id: now.toString() + Math.random().toString(16).slice(2),
+          category,
+          title,
+          content,
+          images: tempImages.slice(),
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        notes.push(note);
+        saveNotesLocal();
+        updateCategoryOptions();
+        renderNotes();
+        clearForm();
+        scheduleCloudSync();
+      }
+
+      // 云同步按钮
+      cloudSignUp.addEventListener("click", signUp);
+      cloudSignIn.addEventListener("click", signIn);
+      cloudSignOut.addEventListener("click", signOut);
+      cloudSyncNow.addEventListener("click", () => syncNow("手动同步"));
+
+      // 配置输入：随手改一下也保存
+      sbUrlInput.addEventListener("change", () => persistSupabaseConfi
